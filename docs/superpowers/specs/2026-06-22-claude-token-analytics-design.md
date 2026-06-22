@@ -7,7 +7,7 @@
 
 ## Overview
 
-A local web dashboard that reads Claude Code's JSONL session files and shows live token consumption, cost estimates, tool usage, sub-agent activity, and full message content. The dashboard runs as a Node.js server on `localhost:4242`. The user runs Claude Code normally in one terminal and opens the dashboard in a browser window alongside it.
+A local web dashboard for deeply understanding how Claude Code works at the LLM level — what exact context is sent to the model on every turn, what the model responded, and where tokens are going. Secondary goals: token consumption analytics, cost estimates by session/project/month, tool usage breakdown, and loop detection. The dashboard runs as a Node.js server on `localhost:4242`. The user runs Claude Code normally in one terminal and opens the dashboard in a browser window alongside it.
 
 ---
 
@@ -45,7 +45,7 @@ Terminal A: claude (normal)         Terminal B: node server.js
 ```js
 {
   sessionId: string,
-  projectName: string,        // derived from folder name (e.g. "claude-analyse")
+  projectName: string,        // last hyphen-segment of folder name (e.g. "-Users-…-claude-analyse" → "claude-analyse"); falls back to full folder name if parsing fails
   projectPath: string,        // full ~/.claude/projects/<hash> path
   startTime: ISO8601,
   lastActivity: ISO8601,
@@ -75,11 +75,14 @@ Terminal A: claude (normal)         Terminal B: node server.js
   cacheReadTokens: number,
   costUsd: number,
   toolCalls: [{ name: string, inputKeys: string[] }],
+  primaryTool: string | null, // first tool called in this turn; all turn tokens attributed here
   rawContent: object[],       // full message content blocks for inspector
 }
 ```
 
 ### Aggregate Stats (computed live)
+Token attribution rule: all tokens in a turn are attributed to the first tool called in that turn (`primaryTool`). Turns with no tool calls are attributed to `"<text>"`. This is a simplification — a turn with multiple tool calls only credits the first — but it's consistent and avoids double-counting.
+
 ```js
 {
   tokensByTool: { [toolName]: number },
@@ -108,14 +111,14 @@ Unknown models fall back to Sonnet rates and display cost with a `~` prefix.
 
 ## Loop Detection
 
-A sequence of 3 or more consecutive identical tool calls within a session is flagged as a loop candidate. Displayed as a warning badge in Session Detail (e.g. `Bash × 5 consecutive`). Not an error — just a callout to draw attention.
+A sequence of 3 or more consecutive turns calling the same tool name within a session is flagged as a loop candidate. "Identical" is defined as same tool name only — inputs are not compared. Displayed as a warning badge in Session Detail (e.g. `Bash × 5 consecutive`). Not an error — just a callout to draw attention.
 
 ---
 
 ## Dashboard Views
 
 ### 1. Overview (default)
-- Stats bar: total cost today / this week / all time, total tokens, active session count
+- Stats bar: total cost today / this week / all time, total tokens, sessions with activity today
 - Cost breakdown chart: stacked by model + by token type (input / output / cache create / cache read)
 - Recent activity feed: last 10 turns across all sessions, live-updating via WebSocket
 
@@ -131,9 +134,14 @@ A sequence of 3 or more consecutive identical tool calls within a session is fla
 - Click any turn → Message Inspector
 
 ### 4. Message Inspector
-- Full content of a single turn: user message, assistant response, tool inputs/outputs, system context size
-- Raw token breakdown for the turn
-- Syntax-highlighted, scrollable
+The primary view for understanding what Claude Code is actually doing at the LLM level.
+
+- **Request side**: exact system prompt (full text), full conversation history sent for this turn, all tool definitions provided, any injected context (hooks, memory files, skill content)
+- **Response side**: full assistant response — thinking blocks, text output, every tool call with its exact input arguments
+- **Tool results**: what each tool returned (file contents, bash output, search results, etc.)
+- Raw token breakdown for the turn (input / output / cache create / cache read)
+- Syntax-highlighted JSON for tool inputs/outputs, markdown rendering for text
+- Scrollable, with section collapsing for large content blocks
 
 ### 5. Tools
 - Bar chart: top tools by call count + by tokens consumed
@@ -145,7 +153,6 @@ A sequence of 3 or more consecutive identical tool calls within a session is fla
 - Monthly totals: total cost, total tokens, sessions, most expensive project
 - Per-project breakdown table: sessions, turns, tokens, cost
 - Token type split: input vs output vs cache create vs cache read
-- Compare toggle: overlay previous month
 
 ---
 
