@@ -3,6 +3,7 @@
 const express = require('express')
 const http = require('node:http')
 const path = require('node:path')
+const { exec } = require('node:child_process')
 const { WebSocketServer } = require('ws')
 const { createStore, getSnapshot } = require('./aggregator.js')
 const { startWatcher } = require('./watcher.js')
@@ -39,4 +40,10 @@ startWatcher(store, broadcast)
 
 server.listen(PORT, () => {
   console.log(`Claude Analyse running at http://localhost:${PORT}`)
+  // Auto-open browser
+  const url = `http://localhost:${PORT}`
+  const cmd = process.platform === 'darwin' ? `open ${url}`
+            : process.platform === 'win32'  ? `start ${url}`
+            : `xdg-open ${url}`
+  exec(cmd, err => { if (err) console.log(`Open browser manually: ${url}`) })
 })
