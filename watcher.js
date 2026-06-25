@@ -7,7 +7,7 @@ const chokidar = require('chokidar')
 const { parseTurn } = require('./parser.js')
 const { applyTurn, getSnapshot } = require('./aggregator.js')
 
-const PROJECTS_DIR = path.join(os.homedir(), '.claude', 'projects')
+const PROJECTS_DIR = process.env.CLAUDE_PROJECTS_DIR || path.join(os.homedir(), '.claude', 'projects')
 
 // Track how many bytes we've read from each file
 const fileOffsets = new Map()
@@ -19,13 +19,16 @@ function readNewLines(filePath, store, onUpdate) {
 
   if (stat.size <= offset) return
 
-  const buffer = Buffer.alloc(stat.size - offset)
-  const fd = fs.openSync(filePath, 'r')
-  fs.readSync(fd, buffer, 0, buffer.length, offset)
-  fs.closeSync(fd)
-
+  let buffer
+  try {
+    buffer = Buffer.alloc(stat.size - offset)
+    const fd = fs.openSync(filePath, 'r')
+    fs.readSync(fd, buffer, 0, buffer.length, offset)
+    fs.closeSync(fd)
+  } catch {
+    return
+  }
   fileOffsets.set(filePath, stat.size)
-
   const lines = buffer.toString('utf8').split('\n').filter(l => l.trim())
   let updated = false
   for (const line of lines) {

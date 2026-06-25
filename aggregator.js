@@ -58,8 +58,8 @@ function applyTurn(store, turn) {
   // Cost aggregates
   store.stats.costByProject[turn.projectName] =
     (store.stats.costByProject[turn.projectName] || 0) + turn.costUsd
-  store.stats.costByModel[turn.model] =
-    (store.stats.costByModel[turn.model] || 0) + turn.costUsd
+  const modelKey = turn.model || 'unknown'
+  store.stats.costByModel[modelKey] = (store.stats.costByModel[modelKey] || 0) + turn.costUsd
 
   // Daily cost (UTC date)
   const day = turn.timestamp.slice(0, 10)

@@ -71,8 +71,10 @@ export default function MessageInspector({ store }) {
     if (!turn) return []
     const byUuid = Object.fromEntries(turns.map(t => [t.uuid, t]))
     const chain = []
+    const seen = new Set()
     let cur = turn.parentUuid ? byUuid[turn.parentUuid] : null
-    while (cur) {
+    while (cur && !seen.has(cur.uuid)) {
+      seen.add(cur.uuid)
       chain.unshift(cur)
       cur = cur.parentUuid ? byUuid[cur.parentUuid] : null
     }

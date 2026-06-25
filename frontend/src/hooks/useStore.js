@@ -14,7 +14,8 @@ export function useStore() {
       ws.onopen = () => setState(s => ({ ...s, connected: true }))
 
       ws.onmessage = (event) => {
-        const msg = JSON.parse(event.data)
+        let msg
+        try { msg = JSON.parse(event.data) } catch (e) { console.error('WS parse error', e); return }
         if (msg.type === 'snapshot') {
           setState({
             sessions:  msg.sessions  || [],
